@@ -15,23 +15,10 @@ use App\Services\Warehouse\Data\StockLevel;
 use App\Services\Warehouse\Data\StockShortage;
 use App\Services\Warehouse\Data\WarehouseResult;
 use App\Services\Warehouse\Data\WarehouseResultCode;
+use App\Logging\CorrelationId;
 use Google\Protobuf\Internal\Message;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Every call has two phases with their own failure:
- *
- * 1. Connect: wait at most connectTimeoutMs for a ready channel. Not ready means
- *    the Warehouse is down or unreachable and nothing was sent:
- *    WarehouseUnavailableException (HTTP 503). This is what keeps a stopped
- *    Warehouse from costing the full deadline.
- * 2. Call: the gRPC deadline. Running out means the request was sent but no
- *    reply came, so it may still have succeeded: WarehouseTimeoutException (504).
- *
- * withDeadline() gives a copy whose calls all share one time budget, so a whole
- * HTTP request (Reserve plus a compensating Release) can never take longer.
- * Nothing is retried automatically.
- */
 class GrpcWarehouseGateway implements WarehouseGateway
 {
     /** Absolute end of the shared budget (microtime), or null for per-call limits only. */
@@ -150,8 +137,12 @@ class GrpcWarehouseGateway implements WarehouseGateway
         $remaining = $this->remainingMs();
         $deadlineMs = $remaining === null ? $timeoutMs : max(1, min($timeoutMs, $remaining));
 
+        //ارسال المعرف مع الميتا داتا للمستودع
+        $correlationId = CorrelationId::current();
+        $metadata = $correlationId === null ? [] : [CorrelationId::GRPC_METADATA => [$correlationId]];
+
         [$response, $status] = $this->client
-            ->{$method}($request, [], ['timeout' => $deadlineMs * 1000])
+            ->{$method}($request, $metadata, ['timeout' => $deadlineMs * 1000])
             ->wait();
 
         if ($status->code === \Grpc\STATUS_OK) {

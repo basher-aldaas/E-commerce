@@ -1,0 +1,8 @@
+$ promtool check rules alerts.yml
+Checking /p/alerts.yml
+  SUCCESS: 5 rules found
+
+
+$ promtool test rules alerts.test.yml
+  SUCCESS
+

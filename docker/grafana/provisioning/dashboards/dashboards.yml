@@ -1,0 +1,11 @@
+# Requirement 6: loads every dashboard JSON in /var/lib/grafana/dashboards
+# (= docker/grafana/dashboards). Edit the JSON file, not the UI copy.
+apiVersion: 1
+providers:
+  - name: ecommerce
+    folder: E-commerce
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

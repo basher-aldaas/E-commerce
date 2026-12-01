@@ -18,6 +18,8 @@ x-app-instance: &app-instance
     WAREHOUSE_GRPC_TARGET: warehouse:50051
     QUEUE_CONNECTION: sync
     MAIL_MAILER: log
+    LOG_STACK: json
+    LOG_JSON_DIR: laravel        # -> storage/logs/laravel/<hostname>.json
     PHP_CLI_SERVER_WORKERS: 8
     PHP_OPCACHE_VALIDATE_TIMESTAMPS: 0
     PRODUCT_CACHE_ENABLED: ${PRODUCT_CACHE_ENABLED:-true}
@@ -53,6 +55,7 @@ services:
   app-init:
     image: ecommerce-app
     container_name: ecommerce-app-init
+    hostname: app-init
     command: ["sh", "docker/entrypoint.sh", "init"]
     restart: "no"
     volumes:
@@ -104,6 +107,7 @@ services:
     volumes:
       - ./docker/nginx/templates:/etc/nginx/templates:ro
       - ./docker/nginx/lb:/etc/nginx/lb:ro
+      - ./storage/logs/nginx:/var/log/ecommerce
     restart: unless-stopped
     depends_on:
       app:
@@ -113,9 +117,89 @@ services:
       app3:
         condition: service_started
 
+  # Requirement 6: collects the metrics. UI on http://localhost:9090 (this machine only).
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: ecommerce-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle          # POST /-/reload re-reads the config without a restart
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus     # the collected numbers survive a container re-create
+    restart: unless-stopped
+
+  # Requirement 6: shows the firing alerts. UI on http://localhost:9093 (this machine only).
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: ecommerce-alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./docker/alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager   # silences survive a container re-create
+    restart: unless-stopped
+
+  # Requirement 6: stores the log lines. API on http://localhost:3100 (this machine only).
+  loki:
+    image: grafana/loki:3.5.5
+    container_name: ecommerce-loki
+    command: ["-config.file=/etc/loki/loki.yml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./docker/loki:/etc/loki:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  # Requirement 6: reads the JSON files every service already writes in storage/logs
+  # (read-only) and ships them to Loki. It does not change or delete them.
+  promtail:
+    image: grafana/promtail:3.5.5
+    container_name: ecommerce-promtail
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./docker/promtail:/etc/promtail:ro
+      - ./storage/logs:/logs:ro
+      - promtail-data:/promtail          # positions.yaml: where reading stopped in each file
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  # Requirement 6: dashboards. http://localhost:3000 (this machine only).
+  # Data sources and the dashboard are loaded from docker/grafana at start-up.
+  grafana:
+    image: grafana/grafana:12.1.1
+    container_name: ecommerce-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ecommerce-overview.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
+
   scheduler:
     image: ecommerce-app
     container_name: ecommerce-scheduler
+    hostname: scheduler
     command: ["php", "artisan", "schedule:work"]
     restart: unless-stopped
     volumes:
@@ -161,11 +245,14 @@ services:
   outbox-relay:
     image: ecommerce-app
     container_name: ecommerce-outbox-relay
+    hostname: outbox-relay
     command: ["php", "artisan", "outbox:relay"]
     restart: unless-stopped
     volumes:
       - .:/var/www/html
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      LOG_JSON_DIR: outbox       # -> storage/logs/outbox/outbox-relay.json
     depends_on:
       app-init:
         condition: service_completed_successfully
@@ -190,6 +277,9 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: 0
+      LOG_STACK: json
+      LOG_JSON_DIR: workers                  # -> storage/logs/workers/<hostname>.json (one file per worker)
+      ORDER_EMAIL_WORKER_LOG_STACK: json     # delivery lines go to the same file, not to a shared one
       ORDER_WORKER_ACTION: ${ORDER_WORKER_ACTION:-db}   # db (default) | email
       ORDER_WORKER_DB_TASK_MS: ${ORDER_WORKER_DB_TASK_MS:-1000}
       DB_CONNECTION: mysql
@@ -265,6 +355,11 @@ services:
       WAREHOUSE_DB_USER: warehouse
       WAREHOUSE_DB_PASSWORD: warehouse
       WAREHOUSE_DB_NAME: warehouse
+      # Requirement 6: the Python service writes its own JSON log file
+      WAREHOUSE_LOG_FILE: /var/log/warehouse/warehouse.json
+      WAREHOUSE_METRICS_PORT: 9100   # Prometheus scrapes warehouse:9100 (not published to the host)
+    volumes:
+      - ./storage/logs/warehouse:/var/log/warehouse
     depends_on:
       warehouse-mysql:
         condition: service_healthy
@@ -315,3 +410,8 @@ volumes:
   mysql-replica-data:
   warehouse-mysql-data:
   rabbitmq-data:
+  prometheus-data:
+  alertmanager-data:
+  loki-data:
+  promtail-data:
+  grafana-data:

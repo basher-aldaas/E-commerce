@@ -33,6 +33,12 @@ class OutboxMessage extends Model
         ];
     }
 
+    /** Requirement 6: id of the HTTP request that recorded this message, if any. */
+    public function correlationId(): ?string
+    {
+        return $this->payload['correlation_id'] ?? null;
+    }
+
     public function body(): string
     {
         return json_encode($this->payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

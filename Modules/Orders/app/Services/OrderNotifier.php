@@ -10,19 +10,12 @@ use Modules\Orders\Mail\OrderStatusUpdatedMail;
 use Modules\Orders\Models\Order;
 use Throwable;
 
-/**
- * Emails and WebSocket messages go out after the order and its stock are
- * settled (the transaction has committed), so a mail or Pusher failure is
- * reported for follow-up but must never look like a failed order. The
- * database stays the source of truth: a browser that missed a message still
- * sees the right status on its next load.
- *
- * The order confirmation email is not sent from here: it travels as an
- * `order.created` event through the transactional outbox and RabbitMQ to the
- * email worker (Modules\Notifications, Requirement 4).
- */
 class OrderNotifier
 {
+
+
+    //جيب المعلومات يلي بدي انشرها وانشرها
+    //انشر الحدث عالقناةوبالتالي يلي مشترك بالقناة بشوف
     public function placed(Order $order): void
     {
         $this->broadcast(OrderPlaced::from($order));
@@ -34,6 +27,7 @@ class OrderNotifier
 
         $order->loadMissing('user');
 
+        //ارسال الايميل بعد النشر
         if ($order->user !== null) {
             $this->send($order->user->email, new OrderStatusUpdatedMail($order));
         }

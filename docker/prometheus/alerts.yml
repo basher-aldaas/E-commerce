@@ -1,0 +1,65 @@
+# Requirement 6: alert rules. Prometheus checks them every 5s (evaluation_interval);
+# a rule must stay true for its whole `for:` before it fires and goes to Alertmanager
+# (UI on http://localhost:9093). Unit tests: docker/prometheus/alerts.test.yml.
+groups:
+  - name: ecommerce
+    rules:
+      # A scrape target stopped answering: API instance, RabbitMQ, warehouse, Prometheus.
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is down"
+          description: "Prometheus could not reach {{ $labels.instance }} (job {{ $labels.job }}) for 30s."
+
+      # Errors rising: more than 5% of the requests end in 5xx, and it is not just one
+      # stray error (at least 3 per minute). Uses the unlabelled counter, which exists
+      # at 0 before the first error, so the very first errors are seen by rate().
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(ecommerce_http_server_errors_total[1m]))
+              / clamp_min(sum(rate(ecommerce_http_requests_total[1m])), 0.001) > 0.05
+          )
+          and sum(rate(ecommerce_http_server_errors_total[1m])) * 60 >= 3
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "API 5xx errors are rising"
+          description: "{{ $value | humanizePercentage }} of the API requests failed with 5xx in the last minute."
+
+      # Queue full: the e-mail queue has no x-max-length, so "full" = messages piling up
+      # that no worker takes.
+      - alert: QueueBacklogHigh
+        expr: rabbitmq_queue_messages_ready{queue="notifications.order-created.email"} > 10
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Order e-mail queue is backing up"
+          description: "{{ $value }} messages are waiting in {{ $labels.queue }} for more than 30s."
+
+      # The workers have no /metrics of their own: when all of them stop, the queue
+      # loses its consumers. This fires before the backlog grows.
+      - alert: QueueHasNoConsumers
+        expr: rabbitmq_queue_consumers{queue="notifications.order-created.email"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "No worker is consuming {{ $labels.queue }}"
+          description: "All order workers are stopped or disconnected; new orders are not processed."
+
+      # The outbox relay (or RabbitMQ) is stuck: orders are saved but their events
+      # are not published. Every API instance reports the same number -> max().
+      - alert: OutboxBacklogHigh
+        expr: max(ecommerce_outbox_pending_messages) > 20
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox messages are not being published"
+          description: "{{ $value }} outbox messages are waiting to be sent to RabbitMQ."

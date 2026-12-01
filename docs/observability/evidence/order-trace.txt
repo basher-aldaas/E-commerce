@@ -1,0 +1,15 @@
+# One order (id 200027) followed by its Correlation ID: dc77144bca829a4b32223ce942a74e1f
+# Query: {service=~".+"} | correlation_id="dc77144bca829a4b32223ce942a74e1f"   (Loki, sorted by time)
+
+[warehouse    warehouse    info]  {"datetime": "2026-11-30T21:11:28.226+00:00", "service": "warehouse", "level_name": "INFO", "channel": "warehouse.grpc", "message": "Reserve handled", "correlation_id": "dc77144bca829a4b32223ce942a74e1f", "method": "Reserve", "grpc_status": "OK", "duration_ms": 30.9, "reservation_key": "9fb3ee55-c77c-48ea-9f3d-9f25f5859c05", "result": "RESULT_OK"}
+[api          app1         info]  {"message":"Order placed","context":{"instance":"app1","order_id":200027,"user_id":2029,"reservation_key":"9fb3ee55-c77c-48ea-9f3d-9f25f5859c05","total_amount":"119.00"},"level":200,"level_name":"INFO","channel":"local","datetime":"2026-11-30T21:11:28.244364+00:00","extra":{"correlation_id":"dc77144bca829a4b32223ce942a74e1f"}}
+[outbox-relay outbox-relay info]  {"message":"Outbox message published to RabbitMQ","context":{"message_id":"7c4ca580-f7e7-4ae3-b045-cb17716c2613","type":"order.created","aggregate_id":"200027","attempts":1},"level":200,"level_name":"INFO","channel":"local","datetime":"2026-11-30T21:11:28.719354+00:00","extra":{"correlation_id":"dc77144bca829a4b32223ce942a74e1f"}}
+[nginx        nginx        info]  {"datetime":"2026-11-30T21:11:30+00:00","service":"nginx","level_name":"INFO","message":"POST /api/v1/orders 201","correlation_id":"dc77144bca829a4b32223ce942a74e1f","method":"POST","path":"/api/v1/orders","status":201,"duration_s":2.883,"upstream":"172.18.0.14:8000","upstream_status":"201","bytes":464,"client_ip":"172.18.0.1"}
+[worker       worker2      info]  {"message":"Order event processed by the database task and acknowledged","context":{"message_id":"7c4ca580-f7e7-4ae3-b045-cb17716c2613","attempt":1,"max_attempts":4,"worker":"worker2","event_id":"7c4ca580-f7e7-4ae3-b045-cb17716c2613","order_id":200027,"to":"trace1796073087@example.test","task":"top_products","top_product_id":2955,"duration_ms":2584},"level":200,"level_name":"INFO","channel":"local","datetime":"2026-11-30T21:11:31.298224+00:00","extra":{"correlation_id":"dc77144bca829a4b32223ce942a74e1f"}}
+
+# The same id in the files each service writes itself:
+  storage/logs/laravel/app1.json
+  storage/logs/nginx/access.json
+  storage/logs/outbox/outbox-relay.json
+  storage/logs/warehouse/warehouse.json
+  storage/logs/workers/worker2.json

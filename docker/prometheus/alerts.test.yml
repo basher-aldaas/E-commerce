@@ -1,0 +1,100 @@
+﻿# Unit tests for alerts.yml (no running system needed):
+#   docker run --rm -v "${PWD}/docker/prometheus:/p:ro" --entrypoint promtool prom/prometheus:v3.5.0 test rules /p/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  # app2 stops answering: nothing for the first 30s, then ServiceDown.
+  - interval: 5s
+    input_series:
+      - series: 'up{job="laravel", instance="app1"}'
+        values: '1x20'
+      - series: 'up{job="laravel", instance="app2"}'
+        values: '1 1 0x18'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: ServiceDown
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: laravel, instance: app2 }
+            exp_annotations:
+              summary: "app2 is down"
+              description: "Prometheus could not reach app2 (job laravel) for 30s."
+
+  # 10 req/s; from 30s on, 2 of them fail (20%) -> HighErrorRate.
+  # A single error per minute (well under the floor) never fires.
+  - interval: 5s
+    input_series:
+      - series: 'ecommerce_http_requests_total{instance="app1", method="GET", route="/x", status="200"}'
+        values: '0+50x40'
+      - series: 'ecommerce_http_server_errors_total{instance="app1"}'
+        values: '0x6 0+10x34'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: HighErrorRate
+        exp_alerts: []
+      - eval_time: 150s
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "API 5xx errors are rising"
+              description: "20% of the API requests failed with 5xx in the last minute."
+  - interval: 5s
+    input_series:
+      - series: 'ecommerce_http_requests_total{instance="app1", method="GET", route="/x", status="200"}'
+        values: '0+1x40'
+      - series: 'ecommerce_http_server_errors_total{instance="app1"}'
+        values: '0x20 1x20'
+    alert_rule_test:
+      - eval_time: 150s
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # Workers stop: consumers 3 -> 0, messages pile up 0 -> 30.
+  - interval: 5s
+    input_series:
+      - series: 'rabbitmq_queue_consumers{queue="notifications.order-created.email", vhost="/"}'
+        values: '3 3 0x30'
+      - series: 'rabbitmq_queue_messages_ready{queue="notifications.order-created.email", vhost="/"}'
+        values: '0 0 0+2x15 30x15'
+      - series: 'rabbitmq_queue_messages_ready{queue="notifications.order-created.email.dlq", vhost="/"}'
+        values: '50x32'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: QueueHasNoConsumers
+        exp_alerts:
+          - exp_labels: { severity: critical, queue: notifications.order-created.email, vhost: / }
+            exp_annotations:
+              summary: "No worker is consuming notifications.order-created.email"
+              description: "All order workers are stopped or disconnected; new orders are not processed."
+      - eval_time: 30s
+        alertname: QueueBacklogHigh
+        exp_alerts: []
+      - eval_time: 80s
+        alertname: QueueBacklogHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: notifications.order-created.email, vhost: / }
+            exp_annotations:
+              summary: "Order e-mail queue is backing up"
+              description: "28 messages are waiting in notifications.order-created.email for more than 30s."
+
+  # Same value from three instances -> one alert, not three.
+  - interval: 5s
+    input_series:
+      - series: 'ecommerce_outbox_pending_messages{instance="app1"}'
+        values: '25x20'
+      - series: 'ecommerce_outbox_pending_messages{instance="app2"}'
+        values: '25x20'
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: OutboxBacklogHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Outbox messages are not being published"
+              description: "25 outbox messages are waiting to be sent to RabbitMQ."

@@ -15,7 +15,7 @@ use RuntimeException;
  */
 class ScriptedWarehouseStub extends WarehouseClient
 {
-    /** @var list<array{method: string, request: mixed, options: array}> */
+    /** @var list<array{method: string, request: mixed, metadata: array, options: array}> */
     public array $calls = [];
 
     /** Whether waitForReady() finds a connection. */
@@ -37,9 +37,9 @@ class ScriptedWarehouseStub extends WarehouseClient
         return $this->ready;
     }
 
-    private function reply(string $method, $request, array $options): UnaryCall
+    private function reply(string $method, $request, array $metadata, array $options): UnaryCall
     {
-        $this->calls[] = compact('method', 'request', 'options');
+        $this->calls[] = compact('method', 'request', 'metadata', 'options');
 
         $reply = array_shift($this->replies)
             ?? throw new RuntimeException("Unexpected extra call to {$method}");
@@ -64,16 +64,16 @@ class ScriptedWarehouseStub extends WarehouseClient
 
     public function GetStock(StockRequest $argument, $metadata = [], $options = [])
     {
-        return $this->reply('GetStock', $argument, $options);
+        return $this->reply('GetStock', $argument, $metadata, $options);
     }
 
     public function Reserve(ReserveRequest $argument, $metadata = [], $options = [])
     {
-        return $this->reply('Reserve', $argument, $options);
+        return $this->reply('Reserve', $argument, $metadata, $options);
     }
 
     public function Release(ReleaseRequest $argument, $metadata = [], $options = [])
     {
-        return $this->reply('Release', $argument, $options);
+        return $this->reply('Release', $argument, $metadata, $options);
     }
 }

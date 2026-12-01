@@ -2,6 +2,7 @@
 
 namespace Modules\Notifications\Messaging;
 
+use App\Logging\CorrelationId;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Modules\Notifications\Services\OrderConfirmationSender;
@@ -17,7 +18,16 @@ class OrderCreatedEmailConsumer
         private readonly OrderStatsDbTask $dbTask,
     ) {}
 
+    // Requirement 6: كل سطر سجل بيكتبه العامل لهالرسالة بيحمل معرّف الطلب يلي أنشأها،
+    // وبعد الرسالة بيرجع المعرّف القديم، لأنو نفس العملية بتعالج رسائل كتير
     public function handle(AMQPMessage $message): DeliveryOutcome
+    {
+        $correlationId = $message->has('correlation_id') ? $message->get('correlation_id') : null;
+
+        return CorrelationId::within($correlationId, fn () => $this->process($message));
+    }
+
+    private function process(AMQPMessage $message): DeliveryOutcome
     {
         $attempt = self::attempt($message);
         $maxAttempts = self::maxRetries() + 1;
@@ -47,8 +57,8 @@ class OrderCreatedEmailConsumer
             // ORDER_WORKER_ACTION=db: مهمة قاعدة بيانات بدل الإيميل لاختبار العمال
             //تحديد سرعه ارسال الرساىل لل mailtrap  من شان ما ينحظر
             $receipt = self::usesDbTask()
-                ? $this->dbTask->run($event)
-                : $this->sendInTurn(fn () => $this->sender->send($event));
+                ? $this->dbTask->run($event)//اما عملية بالداتا
+                : $this->sendInTurn(fn () => $this->sender->send($event));//او ارسال اشعار
         } catch (Throwable $e) {
             $final = $attempt >= $maxAttempts;
 

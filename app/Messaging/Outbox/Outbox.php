@@ -2,6 +2,7 @@
 
 namespace App\Messaging\Outbox;
 
+use App\Logging\CorrelationId;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -28,6 +29,7 @@ class Outbox
                 'event_type' => $type,
                 'event_version' => 1,
                 'occurred_at' => now()->toIso8601String(),
+                'correlation_id' => CorrelationId::current(),
                 'data' => $data,
             ],
         ]);

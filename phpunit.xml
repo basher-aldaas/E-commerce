@@ -56,6 +56,13 @@
         <server name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <server name="QUEUE_CONNECTION" value="sync"/>
+        <!-- Requirement 6: tests run inside the app1 container; their log lines go
+             to storage/logs/testing/, not into the real instance's laravel/app1.json. -->
+        <env name="LOG_JSON_DIR" value="testing" force="true"/>
+        <server name="LOG_JSON_DIR" value="testing"/>
+        <!-- Requirement 6: counters in memory, never in the running app's Redis. -->
+        <env name="METRICS_STORAGE" value="memory" force="true"/>
+        <server name="METRICS_STORAGE" value="memory"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

@@ -6,12 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\Response;
 use Illuminate\Http\JsonResponse;
 
-/**
- * What the web interface needs to open the WebSocket to Pusher: the public app
- * key and the cluster (both are meant for browsers; the secret never leaves the
- * server). `enabled` is false when BROADCAST_CONNECTION is not "pusher"; the
- * interface then works as before, without live updates.
- */
+
 class BroadcastingConfigController extends Controller
 {
     public function __invoke(): JsonResponse

@@ -1,0 +1,19 @@
+# Requirement 6: Alertmanager receives the firing alerts from Prometheus, groups
+# them and shows them in its UI (http://localhost:9093). Agreed scope: UI only, so
+# the receiver sends nothing (no e-mail / Slack / webhook, no secrets in this file).
+route:
+  receiver: ui-only
+  group_by: [alertname]
+  group_wait: 10s        # wait a little so alerts that start together arrive as one group
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: ui-only
+
+inhibit_rules:
+  # When a service is down, its follow-on symptoms are muted: workers gone ->
+  # the backlog warning adds nothing.
+  - source_matchers: [alertname = QueueHasNoConsumers]
+    target_matchers: [alertname = QueueBacklogHigh]
+    equal: [queue]

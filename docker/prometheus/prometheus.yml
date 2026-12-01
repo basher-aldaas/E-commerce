@@ -1,0 +1,45 @@
+global:
+  scrape_interval: 5s       #كل 5 ثواني يطلب البروميثيوس المقاييس من الخدمات يلي مسجلها هاون
+  evaluation_interval: 5s #كل 5 ثواني يقوم البروميثيوس بتقييم قواعد التنبيهات والقواعد المحسوبة
+
+# Requirement 6: alert rules, and where firing alerts are sent.
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+#قائمة الخدمات التي اريد بروميثيوس ان يراقبعا
+scrape_configs:
+  - job_name: laravel
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]
+        labels: { instance: app1 }
+      - targets: ["app2:8000"]
+        labels: { instance: app2 }
+      - targets: ["app3:8000"]
+        labels: { instance: app3 }
+
+  - job_name: rabbitmq
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+        labels: { instance: rabbitmq }
+
+  - job_name: warehouse
+    static_configs:
+      - targets: ["warehouse:9100"]
+        labels: { instance: warehouse }
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+        labels: { instance: alertmanager }
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { instance: prometheus }

@@ -2,6 +2,7 @@
 
 namespace App\Messaging\Outbox;
 
+use App\Logging\CorrelationId;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -45,6 +46,14 @@ class OutboxRelay
                 if ($error === null) {
                     $message->forceFill(['published_at' => now(), 'attempts' => $message->attempts + 1, 'last_error' => null])->save();
                     $published++;
+
+                    // Requirement 6: the relay's step of the request's journey.
+                    CorrelationId::within($message->correlationId(), fn () => Log::info('Outbox message published to RabbitMQ', [
+                        'message_id' => $message->message_id,
+                        'type' => $message->type,
+                        'aggregate_id' => $message->aggregate_id,
+                        'attempts' => $message->attempts,
+                    ]));
                 } else {
                     $this->markFailed($message, $error);
                 }
@@ -67,12 +76,12 @@ class OutboxRelay
             'available_at' => now()->addSeconds($delay),
         ])->save();
 
-        Log::warning('Outbox message not published; will retry', [
+        CorrelationId::within($message->correlationId(), fn () => Log::warning('Outbox message not published; will retry', [
             'message_id' => $message->message_id,
             'type' => $message->type,
             'attempts' => $attempts,
             'retry_in_seconds' => $delay,
             'error' => $error,
-        ]);
+        ]));
     }
 }

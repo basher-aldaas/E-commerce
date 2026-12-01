@@ -1,0 +1,22 @@
+[   4.7s 00:08:00] before: prometheus=[]  alertmanager=[]
+[   6.5s 00:08:01] STOPPED ['worker1', 'worker2', 'worker3']
+[  15.6s 00:08:11] prometheus=[]  alertmanager=[]  orders={}
+[  24.7s 00:08:20] prometheus=['QueueHasNoConsumers(rabbitmq):pending']  alertmanager=[]  orders={201: 2}
+[  33.7s 00:08:29] prometheus=['QueueHasNoConsumers(rabbitmq):pending']  alertmanager=[]  orders={201: 4}
+[  42.8s 00:08:38] prometheus=['QueueHasNoConsumers(rabbitmq):pending']  alertmanager=[]  orders={201: 6}
+[  51.9s 00:08:47] prometheus=['QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueHasNoConsumers:active']  orders={201: 8}
+[  61.0s 00:08:56] prometheus=['QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueHasNoConsumers:active']  orders={201: 10}
+[  70.0s 00:09:05] prometheus=['QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[  79.1s 00:09:14] prometheus=['QueueBacklogHigh(rabbitmq):pending', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[  88.2s 00:09:23] prometheus=['QueueBacklogHigh(rabbitmq):pending', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[  97.3s 00:09:32] prometheus=['QueueBacklogHigh(rabbitmq):pending', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[ 106.4s 00:09:41] prometheus=['QueueBacklogHigh(rabbitmq):firing', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueBacklogHigh:suppressed', 'QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[ 115.5s 00:09:50] prometheus=['QueueBacklogHigh(rabbitmq):firing', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueBacklogHigh:suppressed', 'QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[ 124.5s 00:09:59] prometheus=['QueueBacklogHigh(rabbitmq):firing', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueBacklogHigh:suppressed', 'QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[ 133.6s 00:10:09] prometheus=['QueueBacklogHigh(rabbitmq):firing', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueBacklogHigh:suppressed', 'QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[ 142.7s 00:10:18] prometheus=['QueueBacklogHigh(rabbitmq):firing', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueBacklogHigh:suppressed', 'QueueHasNoConsumers:active']  orders={201: 12, 409: 2}
+[ 144.3s 00:10:19] STARTED ['worker1', 'worker2', 'worker3']
+[ 153.3s 00:10:28] prometheus=['QueueBacklogHigh(rabbitmq):firing', 'QueueHasNoConsumers(rabbitmq):firing']  alertmanager=['QueueBacklogHigh:suppressed', 'QueueHasNoConsumers:active']
+[ 162.4s 00:10:37] prometheus=[]  alertmanager=[]
+[ 162.4s 00:10:37] all resolved
+order responses: {201: 12, 409: 2}

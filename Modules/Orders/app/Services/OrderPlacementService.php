@@ -66,7 +66,13 @@ class OrderPlacementService
             throw $e;
         }
 
-        // Committed: tell the admin screens over the WebSocket (best effort).
+        Log::info('Order placed', [
+            'order_id' => $order->id,
+            'user_id' => $user->id,
+            'reservation_key' => $reservation->reservation_key,
+            'total_amount' => $order->total_amount,
+        ]);
+
         $this->notifier->placed($order);
 
         return $order;

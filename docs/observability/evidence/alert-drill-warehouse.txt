@@ -1,0 +1,27 @@
+[   7.9s 00:04:10] before: prometheus=[]  alertmanager=[]
+[  18.4s 00:04:21] STOPPED ['warehouse']
+[  27.5s 00:04:30] prometheus=[]  alertmanager=[]  orders={503: 2}
+[  36.6s 00:04:39] prometheus=['ServiceDown(warehouse):pending']  alertmanager=[]  orders={503: 5}
+[  45.7s 00:04:48] prometheus=['HighErrorRate():pending', 'ServiceDown(warehouse):pending']  alertmanager=[]  orders={503: 8}
+[  54.8s 00:04:57] prometheus=['HighErrorRate():pending', 'ServiceDown(warehouse):pending']  alertmanager=[]  orders={503: 11}
+[  63.8s 00:05:06] prometheus=['HighErrorRate():pending', 'ServiceDown(warehouse):firing']  alertmanager=['ServiceDown:active']  orders={503: 14}
+[  72.9s 00:05:15] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 17}
+[  82.0s 00:05:24] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 21}
+[  91.1s 00:05:33] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 24}
+[ 100.2s 00:05:43] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 27}
+[ 109.3s 00:05:52] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 30}
+[ 118.4s 00:06:01] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 33}
+[ 127.5s 00:06:10] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 37}
+[ 136.6s 00:06:19] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 40}
+[ 145.7s 00:06:28] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 43}
+[ 154.8s 00:06:37] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']  orders={503: 46}
+[ 155.7s 00:06:38] STARTED ['warehouse']
+[ 164.8s 00:06:47] prometheus=['HighErrorRate():firing', 'ServiceDown(warehouse):firing']  alertmanager=['HighErrorRate:active', 'ServiceDown:active']
+[ 173.9s 00:06:56] prometheus=['HighErrorRate():firing']  alertmanager=['HighErrorRate:active']
+[ 183.0s 00:07:05] prometheus=['HighErrorRate():firing']  alertmanager=['HighErrorRate:active']
+[ 192.1s 00:07:14] prometheus=['HighErrorRate():firing']  alertmanager=['HighErrorRate:active']
+[ 201.2s 00:07:24] prometheus=['HighErrorRate():firing']  alertmanager=['HighErrorRate:active']
+[ 210.3s 00:07:33] prometheus=['HighErrorRate():firing']  alertmanager=['HighErrorRate:active']
+[ 219.5s 00:07:42] prometheus=[]  alertmanager=[]
+[ 219.5s 00:07:42] all resolved
+order responses: {503: 47}

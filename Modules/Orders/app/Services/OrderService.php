@@ -101,7 +101,7 @@ class OrderService
             return $this->stock->releaseAndCancel($reservationToRelease, $this->stock->budgeted());
         }
 
-        // After the commit: email + WebSocket (OrderStatusUpdated) to the customer and admins.
+        // ارسال اشعار الويب سوكيت
         $this->notifier->statusChanged($order);
 
         return $order;

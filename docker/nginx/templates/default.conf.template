@@ -11,11 +11,53 @@ upstream ecommerce_app {
     server app3:8000 resolve max_fails=1 fail_timeout=10s;
 }
 
+#انشاء معرف التتبع
+# وقت يجي ريكويست افحص قيمة الهيدر وشوف المعرف اذا موجود لا تأنشا والا انشأ معرف
+map $http_x_correlation_id $correlation_id {
+    "~^[A-Za-z0-9._:-]{8,128}$" $http_x_correlation_id;
+    default                     $request_id;
+}
+
+# مستوى السطر حسب كود الاستجابة، وأي 5xx بيروح كمان لملف error.json
+map $status $log_level {
+    ~^5     ERROR;
+    ~^4     WARNING;
+    default INFO;
+}
+
+map $status $is_server_error {
+    ~^5     1;
+    default 0;
+}
+
+#انشاء سجل الطلبات  في nginx واسمه json_access
+log_format json_access escape=json
+    '{"datetime":"$time_iso8601","service":"nginx","level_name":"$log_level",'
+    '"message":"$request_method $uri $status",'
+    '"correlation_id":"$correlation_id","method":"$request_method","path":"$uri",'
+    '"status":$status,"duration_s":$request_time,"upstream":"$upstream_addr",'
+    '"upstream_status":"$upstream_status","bytes":$body_bytes_sent,"client_ip":"$remote_addr"}';
+
 # إعدادات السيرفر الرئيسي تبع Nginx
 server {
     listen 80;
 
+    # Requirement 6: ملفات Nginx الدائمة بـ storage/logs/nginx على الجهاز (bind mount)
+    access_log /var/log/ecommerce/access.json json_access;                       # كل الطلبات
+    access_log /var/log/ecommerce/error.json  json_access if=$is_server_error;   # الطلبات يلي انتهت بـ 5xx، JSON مع المعرّف
+    # سجل أخطاء Nginx نفسه (فشل الاتصال بنسخة، timeout...). صيغته ثابتة بـ Nginx
+    # وما بتنعمل JSON، فبيضل نص عادي باسم .log
+    error_log  /var/log/ecommerce/error.log warn;
+
+    access_log /var/log/nginx/access.log json_access;   # stdout كمان، لـ docker compose logs
+
     client_max_body_size 10m;
+
+    # Requirement 6: المقاييس للـ Prometheus بس. هو بيسحبها من النسخ مباشرة عبر
+    # شبكة Docker الداخلية (app:8000)، فمن برّا ما لازم توصل
+    location = /metrics {
+        return 404;
+    }
 
     location / {
         proxy_pass http://ecommerce_app; # تمرير الطلب إلى مجموعة السيرفرات يلي عرفناها سابقاً
@@ -26,6 +68,7 @@ server {
         proxy_set_header X-Real-IP         $remote_addr; # عنوان الـ IP الحقيقي للمستخدم
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for; # سلسلة عناوين الـ IP يلي مر فيها الطلب
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Correlation-ID  $correlation_id; # نفس المعرّف حتى لو أعاد المحاولة على نسخة تانية
 
         proxy_connect_timeout 2s; # وقت يدل على أن Nginx لديه ثانيتين لإنشاء اتصال مع نسخة Laravel
         proxy_read_timeout    60s; # بعد إنشاء الاتصال بنسخة Laravel، إذا لم تصل بيانات خلال 60 ثانية تنتهي المهلة

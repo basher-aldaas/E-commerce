@@ -84,7 +84,9 @@ class RabbitMqOutboxPublisher implements OutboxPublisher
     //وظيفته تحويل كائن Laravel OutboxMessage إلى كائن يفهمه RabbitMQ، وهو AMQPMessage.
     private function toAmqp(OutboxMessage $message): AMQPMessage
     {
-        return new AMQPMessage($message->body(), [
+        $correlation = $message->correlationId() === null ? [] : ['correlation_id' => $message->correlationId()];
+
+        return new AMQPMessage($message->body(), $correlation + [
             'content_type' => 'application/json',
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
             'message_id' => $message->message_id,

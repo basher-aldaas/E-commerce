@@ -14,6 +14,9 @@ use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Prometheus\CollectorRegistry;
+use Prometheus\Storage\InMemory;
+use Prometheus\Storage\Redis as PrometheusRedis;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -40,6 +43,19 @@ class AppServiceProvider extends ServiceProvider
                 config('warehouse.release_timeout_ms'),
                 config('warehouse.connect_timeout_ms'),
             );
+        });
+
+        // Requirement 6: where the Prometheus counters are kept (config/metrics.php).
+        // Redis connects on first use, so a request that records nothing never connects.
+        $this->app->singleton(CollectorRegistry::class, function () {
+            if (config('metrics.storage') === 'memory') {
+                return new CollectorRegistry(new InMemory(), false);
+            }
+
+            // كل نسخة بمفاتيحها، فـ /metrics على app2 بترجع أرقام app2 بس
+            PrometheusRedis::setPrefix(config('metrics.prefix'));
+
+            return new CollectorRegistry(new PrometheusRedis(config('metrics.redis')), false);
         });
     }
 

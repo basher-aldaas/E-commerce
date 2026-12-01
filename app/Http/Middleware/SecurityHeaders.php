@@ -8,17 +8,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeaders
 {
-    /** JSON responses never load anything, so they can forbid everything. */
     private const API_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-    /**
-     * The web interface (public/app.html + public/assets) has no inline scripts,
-     * styles or handlers: everything is built with DOM APIs from same-origin
-     * files, so no 'unsafe-inline' is needed. Product images may be absolute https
-     * URLs; blob: is the local preview of an image chosen for upload.
-     * connect-src also allows the Pusher WebSocket host when broadcasting is on
-     * (%s is filled by appPolicy()).
-     */
     private const APP_POLICY = "default-src 'self'; "
         ."script-src 'self'; "
         ."style-src 'self'; "
@@ -30,10 +21,6 @@ class SecurityHeaders
         ."base-uri 'self'; "
         ."form-action 'self'";
 
-    /**
-     * Swagger UI (vendor view) ships inline scripts and styles, so it alone keeps
-     * 'unsafe-inline', and only on its own path.
-     */
     private const SWAGGER_POLICY = "default-src 'self'; "
         ."script-src 'self' 'unsafe-inline'; "
         ."style-src 'self' 'unsafe-inline'; "

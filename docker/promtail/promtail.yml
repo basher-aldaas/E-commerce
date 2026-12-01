@@ -1,0 +1,86 @@
+# Requirement 6: Promtail only READS the log files each service already writes
+# (mounted read-only at /logs) and ships them to Loki. It never changes them.
+#
+# Labels (few values, cheap to index): service, instance, level.
+# correlation_id has a new value per request, so it is NOT a label: it is kept
+# as structured metadata on each line ->  {service=~".+"} | correlation_id="<id>"
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /promtail/positions.yaml   # remembers how far each file was read (volume)
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # Laravel (API instances app1-3, scheduler), outbox relay and workers all use
+  # Monolog's JSON format: {"message","level_name","datetime","extra":{"correlation_id"}}
+  - job_name: laravel
+    static_configs:
+      - targets: [localhost]
+        labels: { service: api, __path__: /logs/laravel/*.json }
+      - targets: [localhost]
+        labels: { service: outbox-relay, __path__: /logs/outbox/*.json }
+      - targets: [localhost]
+        labels: { service: worker, __path__: /logs/workers/*.json }
+    pipeline_stages:
+      - json:
+          expressions:
+            level_name: level_name
+            datetime: datetime
+            correlation_id: extra.correlation_id
+      - template:
+          source: level
+          template: '{{ ToLower .level_name }}'
+      - regex:
+          source: filename
+          expression: '/(?P<instance>[^/]+)\.json$'   # storage/logs/laravel/app2.json -> app2
+      - labels: { level: , instance: }
+      - structured_metadata: { correlation_id: }
+      - timestamp: { source: datetime, format: RFC3339Nano }
+
+  # Nginx: one JSON line per request (access.json). error.json is skipped because it
+  # repeats the 5xx lines of access.json.
+  - job_name: nginx
+    static_configs:
+      - targets: [localhost]
+        labels: { service: nginx, instance: nginx, __path__: /logs/nginx/access.json }
+    pipeline_stages:
+      - json:
+          expressions:
+            level_name: level_name
+            datetime: datetime
+            correlation_id: correlation_id
+      - template:
+          source: level
+          template: '{{ ToLower .level_name }}'
+      - labels: { level: }
+      - structured_metadata: { correlation_id: }
+      - timestamp: { source: datetime, format: RFC3339 }
+
+  # Nginx's own errors (upstream timed out, ...): plain text, Nginx cannot write JSON here.
+  - job_name: nginx-errors
+    static_configs:
+      - targets: [localhost]
+        labels: { service: nginx, instance: nginx, level: error, __path__: /logs/nginx/error.log }
+
+  # Python warehouse service: {"datetime","level_name","message","correlation_id",...}
+  - job_name: warehouse
+    static_configs:
+      - targets: [localhost]
+        labels: { service: warehouse, instance: warehouse, __path__: /logs/warehouse/*.json }
+    pipeline_stages:
+      - json:
+          expressions:
+            level_name: level_name
+            datetime: datetime
+            correlation_id: correlation_id
+      - template:
+          source: level
+          template: '{{ ToLower .level_name }}'
+      - labels: { level: }
+      - structured_metadata: { correlation_id: }
+      - timestamp: { source: datetime, format: RFC3339Nano }

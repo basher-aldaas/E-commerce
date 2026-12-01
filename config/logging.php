@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\StructuredLogging;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -7,49 +8,15 @@ use Monolog\Processor\PsrLogMessageProcessor;
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Default Log Channel
-    |--------------------------------------------------------------------------
-    |
-    | This option defines the default log channel that is utilized to write
-    | messages to your logs. The value provided here should match one of
-    | the channels present in the list of "channels" configured below.
-    |
-    */
 
     'default' => env('LOG_CHANNEL', 'stack'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Deprecations Log Channel
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the log channel that should be used to log warnings
-    | regarding deprecated PHP and library features. This allows you to get
-    | your application ready for upcoming major versions of dependencies.
-    |
-    */
 
     'deprecations' => [
         'channel' => env('LOG_DEPRECATIONS_CHANNEL', 'null'),
         'trace' => env('LOG_DEPRECATIONS_TRACE', false),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Log Channels
-    |--------------------------------------------------------------------------
-    |
-    | Here you may configure the log channels for your application. Laravel
-    | utilizes the Monolog PHP logging library, which includes a variety
-    | of powerful log handlers and formatters that you're free to use.
-    |
-    | Available drivers: "single", "daily", "slack", "syslog",
-    |                    "errorlog", "monolog", "custom", "stack"
-    |
-    */
-
+    //وجهة تسجيل السجلات
     'channels' => [
 
         'stack' => [
@@ -63,16 +30,34 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            'tap' => [StructuredLogging::class],
         ],
 
-        // Requirement 4: one line per email delivery attempt of the worker
-        // (sent / failed + error / dead-lettered), keyed by event id, so a
-        // message found in the DLQ can be matched with why it failed.
+        // Requirement 6: storage/logs/<service dir>/<hostname>.json, one file per
+        // process (laravel/app1.json, outbox/outbox-relay.json, workers/worker1.json).
+        // LOG_JSON_DIR is set per service in docker-compose.yml.
+        'json' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/'.env('LOG_JSON_DIR', 'laravel').'/'.env('APP_INSTANCE', gethostname() ?: 'unknown').'.json'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+            'tap' => [StructuredLogging::class],//قبل تخزين السجل يجب تنفيذالكلاس
+        ],
+
         'order_email_worker' => [
+            'driver' => 'stack',
+            //يعني كتوب السجلات في القناتين ال single, order_email_worker_file
+            'channels' => explode(',', (string) env('ORDER_EMAIL_WORKER_LOG_STACK', 'order_email_worker_file,'.env('LOG_STACK', 'single'))),
+            'ignore_exceptions' => false,
+        ],
+
+        //المسؤلة عن كتابة في الملف عندما تم استدعاؤها في السابق
+        'order_email_worker_file' => [
             'driver' => 'single',
             'path' => storage_path('logs/order-email-worker.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            'tap' => [StructuredLogging::class],
         ],
 
         'daily' => [

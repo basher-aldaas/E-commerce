@@ -6,15 +6,6 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Modules\Orders\Models\Order;
 
-/**
- * WebSocket (Pusher) message: an order's status changed.
- *
- * Sent to the order's owner (private-orders.{userId}) and to every admin
- * (private-admin.orders). Broadcast "now" (no queue worker), and only after the
- * database transaction committed, so the browser never sees a status that was
- * rolled back. Dispatched through OrderNotifier, which never lets a Pusher
- * failure fail the status change.
- */
 class OrderStatusUpdated implements ShouldBroadcastNow
 {
     public function __construct(
@@ -24,6 +15,7 @@ class OrderStatusUpdated implements ShouldBroadcastNow
         public readonly ?string $updatedAt,
     ) {}
 
+    //المعلومات الخاصة بالمستخدم المعين
     public static function from(Order $order): self
     {
         return new self(
@@ -34,6 +26,46 @@ class OrderStatusUpdated implements ShouldBroadcastNow
         );
     }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    //القنوات يلي لح يتم نشر الاحداث الها
     public function broadcastOn(): array
     {
         return [
@@ -42,6 +74,7 @@ class OrderStatusUpdated implements ShouldBroadcastNow
         ];
     }
 
+    //اسم الحدث الحالي
     public function broadcastAs(): string
     {
         return 'order.status.updated';
